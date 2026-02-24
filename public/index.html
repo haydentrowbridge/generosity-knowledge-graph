@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Generous Life — Knowledge Graph</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    color: #c8c8d0;
+    font-family: 'JetBrains Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  #canvas-container {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Header */
+  .header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    padding: 20px 28px 14px;
+    background: linear-gradient(180deg, rgba(10,10,15,0.95) 0%, rgba(10,10,15,0.7) 70%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .header h1 {
+    font-family: 'Source Serif 4', serif;
+    font-size: 18px;
+    font-weight: 600;
+    color: #e8e8f0;
+    letter-spacing: 0.5px;
+  }
+
+  .header p {
+    font-size: 10px;
+    color: #6a6a78;
+    margin-top: 3px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Legend */
+  .legend {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    z-index: 100;
+    background: rgba(14, 14, 22, 0.9);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 14px 18px;
+    backdrop-filter: blur(20px);
+    max-width: 220px;
+  }
+
+  .legend h3 {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #5a5a68;
+    margin-bottom: 10px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    color: #8a8a98;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .legend-item:hover { opacity: 0.7; }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Detail panel */
+  .detail-panel {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    z-index: 100;
+    background: rgba(14, 14, 22, 0.92);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 0;
+    backdrop-filter: blur(30px);
+    width: 340px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+    opacity: 0;
+    transform: translateX(20px);
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+
+  .detail-panel.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+
+  .detail-panel::-webkit-scrollbar { width: 4px; }
+  .detail-panel::-webkit-scrollbar-track { background: transparent; }
+  .detail-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  .detail-header {
+    padding: 20px 20px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .detail-type {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+  }
+
+  .detail-title {
+    font-family: 'Source Serif 4', serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: #e8e8f0;
+    line-height: 1.3;
+  }
+
+  .detail-body {
+    padding: 14px 20px 20px;
+  }
+
+  .detail-section {
+    margin-bottom: 14px;
+  }
+
+  .detail-section-title {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #5a5a68;
+    margin-bottom: 6px;
+  }
+
+  .detail-section p, .detail-section li {
+    font-family: 'Source Serif 4', serif;
+    font-size: 12px;
+    color: #a0a0b0;
+    line-height: 1.6;
+  }
+
+  .detail-section ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .detail-section li {
+    padding: 3px 0;
+    padding-left: 12px;
+    position: relative;
+  }
+
+  .detail-section li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: #4a4a58;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+  }
+
+  .detail-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: rgba(255,255,255,0.05);
+    color: #6a6a78;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    transition: all 0.2s;
+  }
+
+  .detail-close:hover {
+    background: rgba(255,255,255,0.1);
+    color: #a0a0b0;
+  }
+
+  .connection-tag {
+    display: inline-block;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    margin: 2px 3px 2px 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Filter bar */
+  .filter-bar {
+    position: fixed;
+    top: 70px;
+    left: 20px;
+    z-index: 100;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: 500px;
+  }
+
+  .filter-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(14, 14, 22, 0.8);
+    color: #6a6a78;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(10px);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .filter-btn:hover {
+    border-color: rgba(255,255,255,0.15);
+    color: #a0a0b0;
+  }
+
+  .filter-btn.active {
+    border-color: rgba(255,255,255,0.2);
+    color: #e0e0e8;
+    background: rgba(255,255,255,0.06);
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed;
+    z-index: 200;
+    background: rgba(20, 20, 30, 0.95);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: #c8c8d0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    max-width: 250px;
+    backdrop-filter: blur(20px);
+  }
+
+  .tooltip.visible { opacity: 1; }
+
+  /* Welcome overlay */
+  .welcome-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    background: rgba(6, 6, 10, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(20px);
+    transition: opacity 0.5s, visibility 0.5s;
+  }
+
+  .welcome-overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .welcome-card {
+    max-width: 480px;
+    padding: 40px 36px;
+    text-align: center;
+  }
+
+  .welcome-card h2 {
+    font-family: 'Source Serif 4', serif;
+    font-size: 26px;
+    font-weight: 600;
+    color: #e8e8f0;
+    margin-bottom: 8px;
+    line-height: 1.2;
+  }
+
+  .welcome-card .subtitle {
+    font-size: 11px;
+    color: #6a6a78;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .welcome-card p {
+    font-family: 'Source Serif 4', serif;
+    font-size: 14px;
+    color: #9090a0;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+
+  .welcome-card .stats {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    margin: 24px 0;
+    flex-wrap: wrap;
+  }
+
+  .welcome-card .stat {
+    text-align: center;
+  }
+
+  .welcome-card .stat-num {
+    font-size: 28px;
+    font-weight: 600;
+    color: #7c6cf0;
+    display: block;
+    line-height: 1;
+  }
+
+  .welcome-card .stat-label {
+    font-size: 9px;
+    color: #5a5a68;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  .welcome-enter {
+    margin-top: 28px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 12px 32px;
+    border-radius: 8px;
+    border: 1px solid rgba(124,108,240,0.4);
+    background: rgba(124,108,240,0.1);
+    color: #b8aef8;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  .welcome-enter:hover {
+    background: rgba(124,108,240,0.2);
+    border-color: rgba(124,108,240,0.6);
+  }
+
+  /* Hint toast */
+  .hint-toast {
+    position: fixed;
+    bottom: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    background: rgba(14, 14, 22, 0.9);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 10px;
+    color: #6a6a78;
+    backdrop-filter: blur(20px);
+    transition: opacity 0.5s;
+    white-space: nowrap;
+  }
+
+  .hint-toast.hidden { opacity: 0; pointer-events: none; }
+
+  /* Mobile adjustments */
+  @media (max-width: 768px) {
+    .legend { display: none; }
+    .filter-bar { top: 60px; left: 12px; right: 12px; max-width: unset; }
+    .filter-btn { font-size: 8px; padding: 4px 7px; }
+    .detail-panel { width: calc(100vw - 24px); right: 12px; top: auto; bottom: 12px; max-height: 50vh; }
+    .header { padding: 14px 16px 10px; }
+    .header h1 { font-size: 15px; }
+    .welcome-card { padding: 28px 24px; }
+    .welcome-card h2 { font-size: 22px; }
+    .hint-toast { font-size: 9px; bottom: 60px; }
+  }
+
+  /* Zoom controls */
+  .zoom-controls {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .zoom-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(14, 14, 22, 0.85);
+    color: #6a6a78;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: all 0.2s;
+    backdrop-filter: blur(10px);
+  }
+
+  .zoom-btn:hover {
+    border-color: rgba(255,255,255,0.15);
+    color: #a0a0b0;
+  }
+</style>
+</head>
+<body>
+
+<div class="welcome-overlay" id="welcomeOverlay">
+  <div class="welcome-card">
+    <h2>The Generous Life</h2>
+    <div class="subtitle">Content Knowledge Graph</div>
+    <p>This is an interactive map of Austin Stone's generosity content — 5 sermons, 10 themes, 11 scriptures, and dozens of concepts — all connected into a Zettelkasten-style knowledge graph.</p>
+    <p>Hover over any node to see its connections. Click to explore details. Filter by type to trace how themes weave across sermons and speakers.</p>
+    <div class="stats">
+      <div class="stat"><span class="stat-num">5</span><span class="stat-label">Modules</span></div>
+      <div class="stat"><span class="stat-num">10</span><span class="stat-label">Themes</span></div>
+      <div class="stat"><span class="stat-num">11</span><span class="stat-label">Scriptures</span></div>
+      <div class="stat"><span class="stat-num">100+</span><span class="stat-label">Connections</span></div>
+    </div>
+    <button class="welcome-enter" onclick="enterGraph()">Explore the Graph →</button>
+  </div>
+</div>
+
+<div class="hint-toast" id="hintToast">Hover nodes to see connections · Click for details · Drag to rearrange</div>
+
+<div class="header">
+  <h1>The Generous Life — Knowledge Graph</h1>
+  <p>Austin Stone Generosity Learning Path · Zettelkasten</p>
+</div>
+
+<div class="filter-bar" id="filterBar"></div>
+
+<div class="legend">
+  <h3>Node Types</h3>
+  <div id="legendItems"></div>
+</div>
+
+<div class="detail-panel" id="detailPanel">
+  <button class="detail-close" onclick="closeDetail()">×</button>
+  <div class="detail-header">
+    <div class="detail-type" id="detailType"></div>
+    <div class="detail-title" id="detailTitle"></div>
+  </div>
+  <div class="detail-body" id="detailBody"></div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<div class="zoom-controls">
+  <button class="zoom-btn" onclick="zoomIn()">+</button>
+  <button class="zoom-btn" onclick="zoomOut()">−</button>
+  <button class="zoom-btn" onclick="resetZoom()" style="font-size:11px">⟲</button>
+</div>
+
+<div id="canvas-container">
+  <svg id="graph"></svg>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+// Welcome overlay
+function enterGraph() {
+  document.getElementById('welcomeOverlay').classList.add('hidden');
+  setTimeout(() => {
+    document.getElementById('hintToast').classList.add('hidden');
+  }, 6000);
+}
+
+// ─── Color Palette ───
+const COLORS = {
+  module:    { fill: '#7c6cf0', glow: 'rgba(124,108,240,0.4)', text: '#b8aef8' },
+  theme:     { fill: '#f09c4c', glow: 'rgba(240,156,76,0.35)',  text: '#f0c88c' },
+  scripture: { fill: '#4cd4a0', glow: 'rgba(76,212,160,0.35)',  text: '#8ce8c4' },
+  speaker:   { fill: '#e06080', glow: 'rgba(224,96,128,0.35)',  text: '#f0a0b4' },
+  concept:   { fill: '#5cb8e8', glow: 'rgba(92,184,232,0.35)',  text: '#9cd4f0' },
+  activity:  { fill: '#c8a84c', glow: 'rgba(200,168,76,0.35)',  text: '#e0d09c' },
+  quote:     { fill: '#a080d0', glow: 'rgba(160,128,208,0.3)',  text: '#c8b8e0' },
+};
+
+const NODE_TYPES = {
+  module: 'Modules',
+  theme: 'Themes',
+  scripture: 'Scripture',
+  speaker: 'Speakers',
+  concept: 'Concepts',
+  activity: 'Activities',
+  quote: 'Key Quotes',
+};
+
+// ─── Graph Data ───
+const nodes = [
+  // MODULES
+  { id: 'm1', label: 'Module 1: Vision', type: 'module', size: 28, detail: { subtitle: 'John Manning — Holy Habits: Generosity', scripture: '2 Cor 8:1-5, 9:6-8', goal: 'Awareness — see generosity as God sees it', arc: 'INSPIRED', desc: 'Sets the vision for biblical generosity through the Macedonian church model and Manning\'s personal story of moving from 10% to 50% giving.' } },
+  { id: 'm2', label: 'Module 2: Foundation', type: 'module', size: 28, detail: { subtitle: 'Ross Lester — God & Money Part 1', scripture: 'Luke 12:15-34', goal: 'Understanding — everything belongs to God', arc: 'SOBERED', desc: 'Establishes the biblical foundation: everything comes from God, belongs to God, and provides an opportunity to worship.' } },
+  { id: 'm3', label: 'Module 3: Heart', type: 'module', size: 28, detail: { subtitle: 'Halim Suh — God & Money Part 2', scripture: 'Mark 10:17-22', goal: 'Conviction — money\'s grip on your heart', arc: 'CONVICTED', desc: 'The gut-punch: money as salvation issue. The Rich Young Ruler as mirror. Radical giving and radical contentment as escape.' } },
+  { id: 'm4', label: 'Module 4: Practice', type: 'module', size: 28, detail: { subtitle: 'Ross Lester — God & Money Part 3', scripture: 'Phil 4:11-13; Ecc 5', goal: 'Action — learn the secret of contentment', arc: 'EQUIPPED', desc: 'The practical turn: 9 biblical principles of money management, the Ecclesiastes diagnosis, and Holy Habits action steps.' } },
+  { id: 'm5', label: 'Module 5: Joy', type: 'module', size: 28, detail: { subtitle: 'Kevin Peck — God & Money Part 4', scripture: '2 Cor 8:1-5, 9; 9:6-12', goal: 'Ongoing formation — generosity leads to joy', arc: 'JOYFUL', desc: 'The payoff: indestructible joy, multiplying joy, the Macedonians revisited, and a generosity commitment.' } },
+
+  // THEMES
+  { id: 't1', label: 'Ownership → Stewardship', type: 'theme', size: 18, detail: { desc: 'The shift from "this is mine" to "I manage what belongs to God." Appears in all 5 sermons. Manning: "Shift from ownership to stewardship." Ross: "Everything comes from God and belongs to God."' } },
+  { id: 't2', label: 'Money as Rival God', type: 'theme', size: 20, detail: { desc: 'Money personified as Mammon — a false father that provides, protects, gives significance. Halim: "Money wants to be your father. Money wants to adopt you." Appears in 5 of 6 sources.' } },
+  { id: 't3', label: 'Contentment as Secret', type: 'theme', size: 17, detail: { desc: 'Paul\'s "learned secret" in Phil 4:11-13. Requires supernatural power for both plenty AND hunger. The Ecclesiastes diagnosis of what happens without it.' } },
+  { id: 't4', label: 'The Worship Money Demands', type: 'theme', size: 17, detail: { desc: 'Money as salvation issue. "Trusting, longing, hoping, wanting" — worship words. Follow the money to find the heart.' } },
+  { id: 't5', label: 'Scarcity vs Abundance', type: 'theme', size: 16, detail: { desc: 'Good eye = generous, bad eye = stingy. Macedonians had abundance mindset in extreme poverty. Changing mindset ≠ changing circumstances.' } },
+  { id: 't6', label: 'Generosity → Joy', type: 'theme', size: 20, detail: { desc: 'Generosity as pathway to intimacy with God and indestructible joy. "It is more blessed to give than to receive." The C.S. Lewis "mud pies" contrast.' } },
+  { id: 't7', label: 'The Macedonian Church', type: 'theme', size: 18, detail: { desc: 'The exemplar community: severe affliction + extreme poverty → abundance of joy + wealth of generosity. "They gave themselves first to the Lord." Central to Manning & Kevin\'s sermons.' } },
+  { id: 't8', label: 'Practical Money Mgmt', type: 'theme', size: 16, detail: { desc: 'Ross\'s 9 biblical principles. Kevin\'s 5 giving principles. Holy Habits tiered action steps. The lifestyle audit.' } },
+  { id: 't9', label: 'Gospel as Foundation', type: 'theme', size: 18, detail: { desc: 'Creation → Fall → Redemption → Restoration. "For your sake he became poor." Jesus as the true Rich Young Ruler. Generosity flows from gospel, not guilt.' } },
+  { id: 't10', label: 'Community & Accountability', type: 'theme', size: 15, detail: { desc: 'Luther\'s three conversions (heart, mind, purse). "Don\'t drown silently in debt." Money is too secret and individualized.' } },
+
+  // SCRIPTURES
+  { id: 's1', label: '2 Cor 8:1-5', type: 'scripture', size: 14, detail: { desc: 'The Macedonian church passage. Central text for the entire learning path. Appears in Modules 1, 5, and Holy Habits Guide.' } },
+  { id: 's2', label: '2 Cor 9:6-8', type: 'scripture', size: 13, detail: { desc: 'Sowing & reaping, cheerful giver. "God loves a cheerful giver." Foundation for Module 5.' } },
+  { id: 's3', label: 'Luke 12:15-34', type: 'scripture', size: 14, detail: { desc: 'The Rich Fool, "life does not consist in abundance of possessions," consider the ravens. Central to Module 2.' } },
+  { id: 's4', label: 'Mark 10:17-22', type: 'scripture', size: 14, detail: { desc: 'The Rich Young Ruler. "Go, sell everything you have." The perilypos (deep grief) connection to Gethsemane. Central to Module 3.' } },
+  { id: 's5', label: 'Phil 4:11-13', type: 'scripture', size: 13, detail: { desc: '"I can do all things" — actually about contentment, not achievement. Paul learned the secret. Central to Module 4.' } },
+  { id: 's6', label: 'Ecclesiastes 5', type: 'scripture', size: 12, detail: { desc: 'The diagnosis: "whoever loves money never has enough." The sleepless rich man. The alternative: accept your lot and rejoice.' } },
+  { id: 's7', label: 'Matt 6:24', type: 'scripture', size: 11, detail: { desc: '"You cannot serve God and money." Jesus personifies money as Mammon — a rival master demanding worship.' } },
+  { id: 's8', label: '1 Tim 6:6-10', type: 'scripture', size: 12, detail: { desc: '"Godliness with contentment is great gain." "Those who desire to be rich fall into temptation." Appears across 3 sermons.' } },
+  { id: 's9', label: 'Deut 8:11-19', type: 'scripture', size: 10, detail: { desc: '"Beware lest you say my power and might got me this wealth." The ownership warning.' } },
+  { id: 's10', label: '2 Cor 8:9', type: 'scripture', size: 12, detail: { desc: '"Though he was rich, yet for your sake he became poor." The gospel foundation for generosity.' } },
+  { id: 's11', label: 'Heb 13:5', type: 'scripture', size: 10, detail: { desc: '"Keep your life free from the love of money and be content." Connected to radical contentment theme.' } },
+
+  // SPEAKERS
+  { id: 'sp1', label: 'John Manning', type: 'speaker', size: 20, detail: { desc: 'Austin Stone elder. Personal story: moved from BMW/home theater lifestyle to 50% giving. Wife Julie challenged him: "I need to know you can walk away from all this." Exemplar of the generous life.' } },
+  { id: 'sp2', label: 'Ross Lester', type: 'speaker', size: 20, detail: { desc: 'Preaches Parts 1 & 3. Brings both biblical weight and personal vulnerability. Confessed lifestyle creep after moving to US. Named friend who rebuked his debt as "lack of faith."' } },
+  { id: 'sp3', label: 'Halim Suh', type: 'speaker', size: 18, detail: { desc: 'Preaches Part 2. The most convicting voice. Frames money as salvation issue, not stewardship issue. "Money wants to be your father."' } },
+  { id: 'sp4', label: 'Kevin Peck', type: 'speaker', size: 18, detail: { desc: 'Lead pastor. Preaches Part 4 (the closer). Brings the joy payoff. Westminster Catechism framing. "Enter into the joy of your master."' } },
+
+  // CONCEPTS
+  { id: 'c1', label: 'Follow the Money', type: 'concept', size: 12, detail: { desc: '"If you want to know what your heart treasures, follow the money." Where money flows effortlessly reveals what the heart worships.' } },
+  { id: 'c2', label: 'Indestructible Joy', type: 'concept', size: 14, detail: { desc: 'Joy from giving that can\'t be taken away — because it didn\'t come from receiving. The Macedonians had it in extreme poverty.' } },
+  { id: 'c3', label: 'Multiplying Joy', type: 'concept', size: 13, detail: { desc: 'Sowing bountifully → reaping bountifully. Joy that increases through generosity. Seed planted vs. seed consumed.' } },
+  { id: 'c4', label: 'Radical Contentment', type: 'concept', size: 13, detail: { desc: 'Supernatural ability to say "Jesus, you\'re enough" regardless of circumstances. Halim\'s term. Escape from money\'s trap.' } },
+  { id: 'c5', label: 'Lifestyle Creep', type: 'concept', size: 11, detail: { desc: 'Gradual redefinition of wants as needs as income increases. Ross confessed to this after moving to US.' } },
+  { id: 'c6', label: 'Three Conversions', type: 'concept', size: 11, detail: { desc: 'Luther: "the conversion of the heart, the conversion of the mind, and the conversion of the purse." The purse is last.' } },
+  { id: 'c7', label: 'Give Yourself First', type: 'concept', size: 13, detail: { desc: '"They gave themselves first to the Lord, and then by the will of God to us." Devotion precedes donation. Entry to the joy cycle.' } },
+  { id: 'c8', label: 'Money as False Father', type: 'concept', size: 14, detail: { desc: '"Money wants to adopt you. I\'ll provide. I\'ll protect. I\'ll give you significance." Both Halim and Kevin use this framing.' } },
+
+  // ACTIVITIES
+  { id: 'a1', label: 'Generosity Definition', type: 'activity', size: 11, detail: { desc: 'Walk through the 4-layer definition: willing → sacrificial → joyful → without expecting return. Study 2 Cor 8:1-5.' } },
+  { id: 'a2', label: 'Money Autobiography', type: 'activity', size: 11, detail: { desc: 'Write your personal money story: family teachings, first earnings, most generous moment, current emotional relationship with money.' } },
+  { id: 'a3', label: 'Heart Audit', type: 'activity', size: 11, detail: { desc: 'Study 2 Cor 9:6-8. Examine reluctant vs. cheerful giving. Reflect on who modeled generosity for you.' } },
+  { id: 'a4', label: 'Growing in Generosity', type: 'activity', size: 13, detail: { desc: 'The tiered action step: Start Giving / Increase Giving / Get Out of Debt. Calculate percentages. Make concrete plan.' } },
+  { id: 'a5', label: 'Lifestyle Audit', type: 'activity', size: 12, detail: { desc: '"If somebody did an audit of your spending, what would they conclude about what you treasure?" Identify excess. Make a plan. Share with accountability.' } },
+  { id: 'a6', label: 'Generosity Commitment', type: 'activity', size: 12, detail: { desc: 'Write a 3-5 sentence commitment: what you believe about God\'s generosity, what action you\'re taking, who you\'re sharing it with.' } },
+
+  // KEY QUOTES
+  { id: 'q1', label: '"Generosity is a pathway\nto intimacy with God"', type: 'quote', size: 10, detail: { desc: 'Manning, quoting Ryan O\'Santo. The thesis of the entire learning path.' } },
+  { id: 'q2', label: '"Money wants to be\nyour father"', type: 'quote', size: 11, detail: { desc: 'Halim Suh & Kevin Peck. Money provides, protects, gives significance — usurping God\'s role.' } },
+  { id: 'q3', label: '"We are far too\neasily pleased"', type: 'quote', size: 10, detail: { desc: 'C.S. Lewis. Mud pies in a slum vs. holiday at the sea. We settle for lesser joys.' } },
+  { id: 'q4', label: '"He was the true\nRich Young Ruler"', type: 'quote', size: 10, detail: { desc: 'Halim Suh. Jesus sold everything to be with us. The gospel reversal of Mark 10.' } },
+  { id: 'q5', label: '"Enter into the joy\nof your master"', type: 'quote', size: 10, detail: { desc: 'Kevin Peck. Matt 25:21. The ultimate destination of the generous life.' } },
+];
+
+const links = [
+  // Module → Module (formation arc)
+  { source: 'm1', target: 'm2', strength: 0.8, label: 'leads to' },
+  { source: 'm2', target: 'm3', strength: 0.8, label: 'leads to' },
+  { source: 'm3', target: 'm4', strength: 0.8, label: 'leads to' },
+  { source: 'm4', target: 'm5', strength: 0.8, label: 'leads to' },
+
+  // Module → Speaker
+  { source: 'm1', target: 'sp1', strength: 0.6 },
+  { source: 'm2', target: 'sp2', strength: 0.6 },
+  { source: 'm3', target: 'sp3', strength: 0.6 },
+  { source: 'm4', target: 'sp2', strength: 0.6 },
+  { source: 'm5', target: 'sp4', strength: 0.6 },
+
+  // Module → Primary Scripture
+  { source: 'm1', target: 's1', strength: 0.7 },
+  { source: 'm1', target: 's2', strength: 0.5 },
+  { source: 'm2', target: 's3', strength: 0.7 },
+  { source: 'm3', target: 's4', strength: 0.7 },
+  { source: 'm4', target: 's5', strength: 0.7 },
+  { source: 'm4', target: 's6', strength: 0.6 },
+  { source: 'm5', target: 's1', strength: 0.6 },
+  { source: 'm5', target: 's2', strength: 0.7 },
+  { source: 'm5', target: 's10', strength: 0.5 },
+
+  // Module → Theme connections
+  { source: 'm1', target: 't1', strength: 0.5 },
+  { source: 'm1', target: 't5', strength: 0.5 },
+  { source: 'm1', target: 't7', strength: 0.6 },
+  { source: 'm1', target: 't9', strength: 0.5 },
+  { source: 'm2', target: 't1', strength: 0.6 },
+  { source: 'm2', target: 't2', strength: 0.5 },
+  { source: 'm2', target: 't4', strength: 0.5 },
+  { source: 'm3', target: 't2', strength: 0.7 },
+  { source: 'm3', target: 't4', strength: 0.7 },
+  { source: 'm3', target: 't9', strength: 0.5 },
+  { source: 'm4', target: 't3', strength: 0.7 },
+  { source: 'm4', target: 't8', strength: 0.7 },
+  { source: 'm4', target: 't10', strength: 0.5 },
+  { source: 'm5', target: 't6', strength: 0.8 },
+  { source: 'm5', target: 't7', strength: 0.6 },
+  { source: 'm5', target: 't2', strength: 0.4 },
+
+  // Theme → Theme connections (cross-cutting)
+  { source: 't1', target: 't4', strength: 0.4 },
+  { source: 't2', target: 't4', strength: 0.6 },
+  { source: 't2', target: 't8', strength: 0.3, label: 'money as false father → why you need a plan' },
+  { source: 't3', target: 't6', strength: 0.5 },
+  { source: 't5', target: 't7', strength: 0.5 },
+  { source: 't6', target: 't7', strength: 0.5 },
+  { source: 't9', target: 't6', strength: 0.4 },
+  { source: 't9', target: 't1', strength: 0.4 },
+  { source: 't10', target: 't8', strength: 0.4 },
+
+  // Concept connections
+  { source: 'c1', target: 't4', strength: 0.5 },
+  { source: 'c1', target: 'm1', strength: 0.4 },
+  { source: 'c1', target: 'm2', strength: 0.4 },
+  { source: 'c2', target: 't6', strength: 0.7 },
+  { source: 'c2', target: 'm5', strength: 0.6 },
+  { source: 'c3', target: 't6', strength: 0.6 },
+  { source: 'c3', target: 'm5', strength: 0.5 },
+  { source: 'c4', target: 't3', strength: 0.7 },
+  { source: 'c4', target: 'm3', strength: 0.5 },
+  { source: 'c4', target: 'm4', strength: 0.4 },
+  { source: 'c5', target: 't8', strength: 0.4 },
+  { source: 'c5', target: 'm4', strength: 0.4 },
+  { source: 'c6', target: 't10', strength: 0.5 },
+  { source: 'c6', target: 'm2', strength: 0.3 },
+  { source: 'c7', target: 't7', strength: 0.6 },
+  { source: 'c7', target: 'm5', strength: 0.5 },
+  { source: 'c8', target: 't2', strength: 0.8 },
+  { source: 'c8', target: 'sp3', strength: 0.4 },
+  { source: 'c8', target: 'sp4', strength: 0.4 },
+
+  // Activity → Module
+  { source: 'a1', target: 'm1', strength: 0.6 },
+  { source: 'a2', target: 'm2', strength: 0.6 },
+  { source: 'a3', target: 'm3', strength: 0.6 },
+  { source: 'a4', target: 'm4', strength: 0.7 },
+  { source: 'a5', target: 'm4', strength: 0.5 },
+  { source: 'a6', target: 'm5', strength: 0.7 },
+
+  // Quote connections
+  { source: 'q1', target: 'sp1', strength: 0.5 },
+  { source: 'q1', target: 't6', strength: 0.5 },
+  { source: 'q2', target: 'sp3', strength: 0.5 },
+  { source: 'q2', target: 'c8', strength: 0.6 },
+  { source: 'q3', target: 'm5', strength: 0.4 },
+  { source: 'q3', target: 'c2', strength: 0.4 },
+  { source: 'q4', target: 'sp3', strength: 0.5 },
+  { source: 'q4', target: 't9', strength: 0.5 },
+  { source: 'q4', target: 's4', strength: 0.5 },
+  { source: 'q5', target: 'sp4', strength: 0.5 },
+  { source: 'q5', target: 't6', strength: 0.5 },
+
+  // Scripture cross-references
+  { source: 's7', target: 't2', strength: 0.5 },
+  { source: 's8', target: 't3', strength: 0.4 },
+  { source: 's8', target: 't2', strength: 0.3 },
+  { source: 's9', target: 't1', strength: 0.5 },
+  { source: 's10', target: 't9', strength: 0.6 },
+  { source: 's11', target: 'c4', strength: 0.5 },
+];
+
+// ─── D3 Setup ───
+const svg = d3.select('#graph');
+const width = window.innerWidth;
+const height = window.innerHeight;
+const g = svg.append('g');
+
+// Zoom
+const zoom = d3.zoom()
+  .scaleExtent([0.15, 4])
+  .on('zoom', (e) => g.attr('transform', e.transform));
+
+svg.call(zoom);
+
+function zoomIn() { svg.transition().duration(300).call(zoom.scaleBy, 1.4); }
+function zoomOut() { svg.transition().duration(300).call(zoom.scaleBy, 0.7); }
+function resetZoom() { svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity.translate(width/2, height/2).scale(0.8)); }
+
+// Glow filters
+const defs = svg.append('defs');
+Object.entries(COLORS).forEach(([type, c]) => {
+  const filter = defs.append('filter').attr('id', `glow-${type}`).attr('x', '-50%').attr('y', '-50%').attr('width', '200%').attr('height', '200%');
+  filter.append('feGaussianBlur').attr('stdDeviation', '6').attr('result', 'blur');
+  filter.append('feFlood').attr('flood-color', c.fill).attr('flood-opacity', '0.3').attr('result', 'color');
+  filter.append('feComposite').attr('in', 'color').attr('in2', 'blur').attr('operator', 'in').attr('result', 'glow');
+  const merge = filter.append('feMerge');
+  merge.append('feMergeNode').attr('in', 'glow');
+  merge.append('feMergeNode').attr('in', 'SourceGraphic');
+});
+
+// Simulation
+const simulation = d3.forceSimulation(nodes)
+  .force('link', d3.forceLink(links).id(d => d.id).distance(d => 120 / (d.strength || 0.5)).strength(d => (d.strength || 0.3) * 0.15))
+  .force('charge', d3.forceManyBody().strength(d => d.type === 'module' ? -600 : -300))
+  .force('center', d3.forceCenter(width / 2, height / 2))
+  .force('collision', d3.forceCollide().radius(d => d.size + 15))
+  .force('x', d3.forceX(width / 2).strength(0.03))
+  .force('y', d3.forceY(height / 2).strength(0.03));
+
+// Links
+const linkGroup = g.append('g').attr('class', 'links');
+const link = linkGroup.selectAll('line')
+  .data(links).enter().append('line')
+  .attr('stroke', 'rgba(255,255,255,0.04)')
+  .attr('stroke-width', d => (d.strength || 0.3) * 2.5);
+
+// Nodes
+const nodeGroup = g.append('g').attr('class', 'nodes');
+const node = nodeGroup.selectAll('g')
+  .data(nodes).enter().append('g')
+  .attr('cursor', 'pointer')
+  .call(d3.drag()
+    .on('start', dragStart)
+    .on('drag', dragging)
+    .on('end', dragEnd));
+
+// Node circles
+node.append('circle')
+  .attr('r', d => d.size)
+  .attr('fill', d => COLORS[d.type].fill)
+  .attr('fill-opacity', 0.15)
+  .attr('stroke', d => COLORS[d.type].fill)
+  .attr('stroke-width', d => d.type === 'module' ? 1.5 : 1)
+  .attr('stroke-opacity', 0.6)
+  .attr('filter', d => `url(#glow-${d.type})`);
+
+// Inner dot
+node.append('circle')
+  .attr('r', d => Math.max(2, d.size * 0.2))
+  .attr('fill', d => COLORS[d.type].fill)
+  .attr('fill-opacity', 0.8);
+
+// Labels
+node.append('text')
+  .attr('dy', d => d.size + 14)
+  .attr('text-anchor', 'middle')
+  .attr('fill', d => COLORS[d.type].text)
+  .attr('fill-opacity', 0.7)
+  .attr('font-size', d => d.type === 'module' ? '10px' : d.type === 'quote' ? '8px' : '9px')
+  .attr('font-family', d => d.type === 'quote' ? "'Source Serif 4', serif" : "'JetBrains Mono', monospace")
+  .attr('font-style', d => d.type === 'quote' ? 'italic' : 'normal')
+  .each(function(d) {
+    const lines = d.label.split('\n');
+    const el = d3.select(this);
+    el.text('');
+    lines.forEach((line, i) => {
+      el.append('tspan')
+        .attr('x', 0)
+        .attr('dy', i === 0 ? 0 : '1.15em')
+        .text(line);
+    });
+  });
+
+// Interactions
+const tooltip = d3.select('#tooltip');
+
+node.on('mouseover', function(event, d) {
+  // Highlight connected
+  const connected = new Set();
+  links.forEach(l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    if (sid === d.id) connected.add(tid);
+    if (tid === d.id) connected.add(sid);
+  });
+  connected.add(d.id);
+
+  node.select('circle:first-child')
+    .attr('fill-opacity', n => connected.has(n.id) ? 0.25 : 0.05)
+    .attr('stroke-opacity', n => connected.has(n.id) ? 0.9 : 0.15);
+
+  node.select('text')
+    .attr('fill-opacity', n => connected.has(n.id) ? 1 : 0.15);
+
+  link.attr('stroke', l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    return (sid === d.id || tid === d.id) ? COLORS[d.type].fill : 'rgba(255,255,255,0.02)';
+  }).attr('stroke-opacity', l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    return (sid === d.id || tid === d.id) ? 0.5 : 0.3;
+  }).attr('stroke-width', l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    return (sid === d.id || tid === d.id) ? (l.strength || 0.3) * 4 : (l.strength || 0.3) * 2;
+  });
+
+  d3.select(this).select('circle:first-child')
+    .transition().duration(200)
+    .attr('r', d.size * 1.15)
+    .attr('fill-opacity', 0.3)
+    .attr('stroke-opacity', 1);
+})
+.on('mousemove', function(event, d) {
+  tooltip.classed('visible', true)
+    .style('left', (event.clientX + 14) + 'px')
+    .style('top', (event.clientY - 10) + 'px')
+    .html(`<span style="color:${COLORS[d.type].fill}">${NODE_TYPES[d.type]}</span><br>${d.label.replace('\n', ' ')}`);
+})
+.on('mouseout', function(event, d) {
+  tooltip.classed('visible', false);
+
+  node.select('circle:first-child')
+    .transition().duration(300)
+    .attr('r', n => n.size)
+    .attr('fill-opacity', 0.15)
+    .attr('stroke-opacity', 0.6);
+
+  node.select('text').attr('fill-opacity', 0.7);
+
+  link.attr('stroke', 'rgba(255,255,255,0.04)')
+    .attr('stroke-opacity', 1)
+    .attr('stroke-width', l => (l.strength || 0.3) * 2.5);
+})
+.on('click', function(event, d) {
+  event.stopPropagation();
+  showDetail(d);
+});
+
+svg.on('click', closeDetail);
+
+// Detail panel
+function showDetail(d) {
+  const panel = document.getElementById('detailPanel');
+  const typeEl = document.getElementById('detailType');
+  const titleEl = document.getElementById('detailTitle');
+  const bodyEl = document.getElementById('detailBody');
+
+  typeEl.style.color = COLORS[d.type].fill;
+  typeEl.textContent = NODE_TYPES[d.type];
+  titleEl.textContent = d.label.replace('\n', ' ');
+
+  let html = '';
+
+  if (d.detail) {
+    if (d.detail.subtitle) {
+      html += `<div class="detail-section"><p style="color:${COLORS[d.type].text};font-family:'JetBrains Mono',monospace;font-size:10px">${d.detail.subtitle}</p></div>`;
+    }
+    if (d.detail.scripture) {
+      html += `<div class="detail-section"><div class="detail-section-title">Scripture</div><p>${d.detail.scripture}</p></div>`;
+    }
+    if (d.detail.goal) {
+      html += `<div class="detail-section"><div class="detail-section-title">Formation Goal</div><p>${d.detail.goal}</p></div>`;
+    }
+    if (d.detail.arc) {
+      html += `<div class="detail-section"><div class="detail-section-title">Emotional Arc</div><p style="color:${COLORS[d.type].fill};font-weight:600">${d.detail.arc}</p></div>`;
+    }
+    if (d.detail.desc) {
+      html += `<div class="detail-section"><div class="detail-section-title">Description</div><p>${d.detail.desc}</p></div>`;
+    }
+  }
+
+  // Find connections
+  const connections = [];
+  links.forEach(l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    if (sid === d.id) {
+      const target = nodes.find(n => n.id === tid);
+      if (target) connections.push(target);
+    }
+    if (tid === d.id) {
+      const source = nodes.find(n => n.id === sid);
+      if (source) connections.push(source);
+    }
+  });
+
+  if (connections.length > 0) {
+    html += `<div class="detail-section"><div class="detail-section-title">Connected To (${connections.length})</div><ul>`;
+    connections.forEach(c => {
+      html += `<li><span class="connection-tag" style="background:${COLORS[c.type].fill}22;color:${COLORS[c.type].text};border:1px solid ${COLORS[c.type].fill}33">${NODE_TYPES[c.type]}</span> ${c.label.replace('\n', ' ')}</li>`;
+    });
+    html += '</ul></div>';
+  }
+
+  bodyEl.innerHTML = html;
+  panel.classList.add('active');
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('active');
+}
+
+// Legend
+const legendContainer = document.getElementById('legendItems');
+Object.entries(NODE_TYPES).forEach(([type, label]) => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  item.innerHTML = `<span class="legend-dot" style="background:${COLORS[type].fill}"></span>${label}`;
+  item.onclick = () => filterByType(type);
+  legendContainer.appendChild(item);
+});
+
+// Filter buttons
+const filterBar = document.getElementById('filterBar');
+const allBtn = document.createElement('button');
+allBtn.className = 'filter-btn active';
+allBtn.textContent = 'All';
+allBtn.onclick = () => clearFilter();
+filterBar.appendChild(allBtn);
+
+Object.entries(NODE_TYPES).forEach(([type, label]) => {
+  const btn = document.createElement('button');
+  btn.className = 'filter-btn';
+  btn.textContent = label;
+  btn.style.borderColor = COLORS[type].fill + '40';
+  btn.dataset.type = type;
+  btn.onclick = () => filterByType(type);
+  filterBar.appendChild(btn);
+});
+
+let activeFilter = null;
+
+function filterByType(type) {
+  activeFilter = type;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.filter-btn[data-type="${type}"]`)?.classList.add('active');
+
+  const connected = new Set();
+  nodes.forEach(n => { if (n.type === type) connected.add(n.id); });
+  links.forEach(l => {
+    const sid = typeof l.source === 'object' ? l.source.id : l.source;
+    const tid = typeof l.target === 'object' ? l.target.id : l.target;
+    if (connected.has(sid)) connected.add(tid);
+    if (connected.has(tid)) connected.add(sid);
+  });
+
+  node.select('circle:first-child')
+    .transition().duration(400)
+    .attr('fill-opacity', n => connected.has(n.id) ? 0.2 : 0.03)
+    .attr('stroke-opacity', n => connected.has(n.id) ? 0.7 : 0.1);
+
+  node.select('text')
+    .transition().duration(400)
+    .attr('fill-opacity', n => connected.has(n.id) ? 0.85 : 0.08);
+
+  link.transition().duration(400)
+    .attr('stroke', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      return (connected.has(sid) && connected.has(tid)) ? COLORS[type].fill : 'rgba(255,255,255,0.01)';
+    })
+    .attr('stroke-opacity', l => {
+      const sid = typeof l.source === 'object' ? l.source.id : l.source;
+      const tid = typeof l.target === 'object' ? l.target.id : l.target;
+      return (connected.has(sid) && connected.has(tid)) ? 0.3 : 0.2;
+    });
+}
+
+function clearFilter() {
+  activeFilter = null;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.filter-btn').classList.add('active');
+
+  node.select('circle:first-child')
+    .transition().duration(400)
+    .attr('fill-opacity', 0.15)
+    .attr('stroke-opacity', 0.6);
+
+  node.select('text')
+    .transition().duration(400)
+    .attr('fill-opacity', 0.7);
+
+  link.transition().duration(400)
+    .attr('stroke', 'rgba(255,255,255,0.04)')
+    .attr('stroke-opacity', 1);
+}
+
+// Drag
+function dragStart(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y;
+}
+function dragging(event, d) { d.fx = event.x; d.fy = event.y; }
+function dragEnd(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null; d.fy = null;
+}
+
+// Tick
+simulation.on('tick', () => {
+  link.attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+    .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+  node.attr('transform', d => `translate(${d.x},${d.y})`);
+});
+
+// Initial zoom
+setTimeout(() => {
+  svg.call(zoom.transform, d3.zoomIdentity.translate(width * 0.1, height * 0.1).scale(0.8));
+}, 100);
+
+// Resize
+window.addEventListener('resize', () => {
+  simulation.force('center', d3.forceCenter(window.innerWidth / 2, window.innerHeight / 2));
+  simulation.alpha(0.3).restart();
+});
+</script>
+</body>
+</html>
